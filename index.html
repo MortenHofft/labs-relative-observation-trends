@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>GBIF · Relative observation trends</title>
+    <meta name="description" content="A pilot tool that estimates whether the GBIF observation trend for a species is likely useful for tracking population change, by normalising against a higher taxon.">
+
+    <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bitter:wght@500;600;700&family=Rubik:wght@400;500;600;700&display=swap">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.0/dist/maplibre-gl.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mapbox/mapbox-gl-draw@1.5.0/dist/mapbox-gl-draw.css">
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+<header class="topbar">
+    <a class="topbar__brand" href="https://www.gbif.org" target="_blank" rel="noopener">
+        <svg class="topbar__logo" viewBox="0 0 800 800" aria-hidden="true" fill="currentColor">
+            <path d="M362.65,393.82c0-97.57,47.62-182.01,189.3-182.01,0,97.78-64.32,182.01-189.3,182.01"/>
+            <path d="M589.65,650c26.54,0,46.93-3.78,67.88-11.49,0-77.22-46.06-132.39-127.43-172.15-62.27-31.22-138.9-47.39-208.8-47.39,30.67-92.05,8.31-206.27-21.41-268.97-32.93,65.69-53.48,178.29-21.86,269.91-62.09,4.53-111.32,31.57-132.15,67.23-1.57,2.72-4.73,8.52-2.84,9.51,1.48,.79,3.89-1.63,5.37-2.99,22.43-20.77,52.14-30.89,80.66-30.89,65.91,0,112.44,54.7,145.32,87.56,70.66,70.65,139.72,99.8,215.26,99.66"/>
+        </svg>
+        <span class="topbar__title">GBIF</span>
+        <span class="topbar__subtitle">Relative observation trends</span>
+    </a>
+    <nav class="topbar__nav">
+        <a href="https://www.gbif.org/tools/observation-trends/about" target="_blank" rel="noopener">About</a>
+        <a href="https://www.gbif.org/citation-guidelines" target="_blank" rel="noopener">Citation</a>
+    </nav>
+</header>
+
+<main class="layout">
+
+    <aside class="drawer" id="drawer">
+        <div class="drawer__inner">
+
+            <section class="panel">
+                <label class="field">
+                    <span class="field__label">Select species</span>
+                    <div class="suggest" id="speciesSuggest">
+                        <input type="text" id="speciesInput" autocomplete="off" placeholder="Type a species name…">
+                        <ul class="suggest__list" id="speciesList" role="listbox" hidden></ul>
+                    </div>
+                </label>
+            </section>
+
+            <section class="panel" id="higherTaxonPanel" hidden>
+                <label class="field">
+                    <span class="field__label">Select higher taxon</span>
+                    <div class="select">
+                        <select id="higherTaxonSelect"></select>
+                    </div>
+                </label>
+                <p class="hint" id="totalHint" hidden></p>
+                <p class="alert" id="noDataWarning" hidden>
+                    No georeferenced occurrences for this species since 1900.
+                </p>
+            </section>
+
+            <section class="panel" id="areaPanel" hidden>
+                <span class="field__label">Select an area</span>
+                <div class="mode-buttons" role="group" aria-label="Selection mode">
+                    <button type="button" id="modeHexagon" class="btn btn--ghost" disabled
+                            title="Hexagon tiles are temporarily unavailable">Hexagon</button>
+                    <button type="button" id="modeDraw" class="btn btn--primary">Draw</button>
+                    <button type="button" id="modeClear" class="btn btn--ghost">Clear</button>
+                </div>
+                <p class="hint">
+                    Click on the map to add polygon vertices. Double-click — or click the first vertex — to finish.
+                </p>
+            </section>
+
+            <section class="panel panel--intro card" id="introPanel">
+                <h2>About this tool</h2>
+                <p>
+                    This pilot tool gives a rapid assessment of whether the trend in
+                    GBIF-mediated observations for a species is likely to be useful to
+                    researchers exploring population trends.
+                </p>
+                <p>
+                    It normalises the species' annual observation count against the
+                    annual count for a chosen higher taxon, compensating for changes in
+                    overall recording effort. Choose a species, a higher taxon and draw an
+                    area on the map to compute a regression.
+                </p>
+                <p>
+                    <a href="https://www.gbif.org/tools/observation-trends/about" target="_blank" rel="noopener">Read more on GBIF.org →</a>
+                </p>
+            </section>
+
+            <div class="loader" id="loader" hidden>
+                <span></span><span></span><span></span>
+            </div>
+
+            <section class="results" id="resultsPanel" hidden>
+                <div class="card">
+                    <h3 id="regressionTitle">Relative observation trend</h3>
+                    <p class="hint">(species ÷ higher taxon, per year)</p>
+                    <div class="chart" id="regressionChart" aria-label="Regression chart"></div>
+                </div>
+
+                <div class="card">
+                    <dl class="stats" id="stats"></dl>
+                </div>
+
+                <div class="card">
+                    <h3 id="countTitle">Higher-taxon observations per year</h3>
+                    <div class="chart chart--small" id="countChart" aria-label="Higher taxon count chart"></div>
+
+                    <details class="data-table">
+                        <summary>Show yearly data</summary>
+                        <div class="table-wrap">
+                            <table>
+                                <thead>
+                                    <tr><th>Year</th><th>Higher taxon</th><th>Species</th></tr>
+                                </thead>
+                                <tbody id="dataTableBody"></tbody>
+                            </table>
+                        </div>
+                    </details>
+                </div>
+            </section>
+
+        </div>
+    </aside>
+
+    <section class="map-area">
+        <div id="map" class="map"></div>
+
+        <div class="time-slider" id="timeSlider" hidden>
+            <div class="time-slider__label" id="timeSliderLabel">1970 – 2024</div>
+            <div class="time-slider__track">
+                <input type="range" id="yearStart" min="1900" max="2025" value="1970" step="1" aria-label="Start year">
+                <input type="range" id="yearEnd"   min="1900" max="2025" value="2024" step="1" aria-label="End year">
+            </div>
+        </div>
+
+        <div class="map-error" id="mapError" hidden></div>
+    </section>
+
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mapbox/mapbox-gl-draw@1.5.0/dist/mapbox-gl-draw.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+<script type="module" src="js/app.js"></script>
+
+</body>
+</html>
