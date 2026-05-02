@@ -28,8 +28,10 @@ endpoint; this app just collects inputs and renders the response.
 ## Stack
 
 * **Vanilla JS** with ES modules, served as plain static files
-* [**MapLibre GL**](https://maplibre.org) for the map (loaded from CDN)
-* [**ECharts**](https://echarts.apache.org) for the two charts (loaded from CDN)
+* [**MapLibre GL**](https://maplibre.org) for the map (vendored in `vendor/`)
+* [**Mapbox GL Draw**](https://github.com/mapbox/mapbox-gl-draw) for polygon drawing (vendored)
+* [**ECharts**](https://echarts.apache.org) for the two charts (vendored)
+* Google Fonts (Bitter, Rubik) loaded from `fonts.googleapis.com`
 * Hand-rolled CSS using GBIF brand tokens
 * No build step, no package manager, no transpiler
 
@@ -51,35 +53,29 @@ npx --yes http-server -p 8080
 
 Then open <http://localhost:8080>.
 
-## Deploying
 
-Copy the entire repo to any static host. It is designed to work on
-**GitHub Pages** with no configuration:
+## Vendored dependencies
 
-1. Push to GitHub.
-2. In the repo's **Settings → Pages**, choose the branch (e.g. `main`)
-   and the `/` (root) folder.
-3. Wait a minute and visit the published URL.
+For longevity (no reliance on a CDN) the JS/CSS libraries are checked
+into `vendor/`:
 
-It will also work on Netlify, Cloudflare Pages, S3+CloudFront, or any
-plain web server (no rewrites required).
-
-## Vendoring the dependencies (optional)
-
-For maximum longevity (no reliance on a CDN), download MapLibre and
-ECharts into a local `vendor/` folder and update the `<link>` and
-`<script>` URLs in `index.html`:
-
-```bash
-mkdir -p vendor
-curl -L -o vendor/maplibre-gl.js  https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js
-curl -L -o vendor/maplibre-gl.css https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css
-curl -L -o vendor/echarts.min.js  https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js
+```
+vendor/maplibre-gl.js       MapLibre GL 5.24.0
+vendor/maplibre-gl.css
+vendor/mapbox-gl-draw.js    Mapbox GL Draw 1.5.0
+vendor/mapbox-gl-draw.css
+vendor/echarts.min.js       ECharts 5.5.1
 ```
 
-Then in `index.html` replace the three `https://cdn.jsdelivr.net/...`
-URLs with `vendor/maplibre-gl.css`, `vendor/maplibre-gl.js`, and
-`vendor/echarts.min.js`.
+To refresh them:
+
+```bash
+curl -L -o vendor/maplibre-gl.js     https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.0/dist/maplibre-gl.js
+curl -L -o vendor/maplibre-gl.css    https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.0/dist/maplibre-gl.css
+curl -L -o vendor/mapbox-gl-draw.js  https://cdn.jsdelivr.net/npm/@mapbox/mapbox-gl-draw@1.5.0/dist/mapbox-gl-draw.js
+curl -L -o vendor/mapbox-gl-draw.css https://cdn.jsdelivr.net/npm/@mapbox/mapbox-gl-draw@1.5.0/dist/mapbox-gl-draw.css
+curl -L -o vendor/echarts.min.js     https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js
+```
 
 ## Project layout
 
@@ -89,7 +85,6 @@ css/styles.css           All styles (no preprocessor)
 js/app.js                Orchestrates state, panels, map, charts
 js/api.js                GBIF API helpers (suggest, occurrence, regression)
 js/taxonSearch.js        Species autocomplete dropdown
-js/draw.js               Polygon drawing for MapLibre + GeoJSON→WKT
 js/yearSlider.js         Two-handle year range slider
 js/charts.js             ECharts wrappers for the two charts
 assets/favicon.svg       Tiny GBIF-coloured favicon
@@ -112,9 +107,5 @@ online.
 
 ## Limitations
 
-* No vertex editing once a polygon is closed — clear and re-draw to
-  modify the area.
 * The polygon is sent to GBIF as WKT; self-intersecting polygons will
   fail server-side. The UI will surface the error.
-* The taxon dropdown only includes ranks present in the species'
-  `higherClassificationMap`.
